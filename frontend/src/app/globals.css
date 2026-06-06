@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "sans-serif";
+  --font-serif: "Playfair Display", "serif";
+
+  --color-beauty-primary: #D4AF37; /* Gold */
+  --color-beauty-secondary: #E8A2A8; /* Rose gold / soft pink */
+  --color-beauty-dark: #121212;
+  --color-beauty-darker: #0A0A0A;
+  --color-beauty-light: #FDFBF7;
+  --color-beauty-card: rgba(255, 255, 255, 0.05);
+  
+  --radius-xl: 1.5rem;
+  --radius-2xl: 2rem;
+}
+
+@layer base {
+  :root {
+    --background: #FDFBF7;
+    --foreground: #121212;
+  }
+  
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: #0A0A0A;
+      --foreground: #FDFBF7;
+    }
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-serif);
+    font-weight: 400;
+  }
+}
+
+@layer utilities {
+  .glass-card {
+    @apply bg-beauty-card backdrop-blur-md border border-white/10 rounded-2xl shadow-xl;
+  }
+  
+  .text-gradient-gold {
+    @apply bg-gradient-to-r from-beauty-secondary via-beauty-primary to-yellow-200 bg-clip-text text-transparent;
+  }
+}
