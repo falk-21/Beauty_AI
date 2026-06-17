@@ -2,6 +2,31 @@ import cv2
 import numpy as np
 import base64
 import random
+import json
+from app.core.config import settings
+
+# Try to initialize Gemini API
+HAS_GEMINI = False
+try:
+    if settings.GEMINI_API_KEY:
+        from google import genai
+        from google.genai import types
+        from pydantic import BaseModel
+        
+        class GeminiFaceAnalysis(BaseModel):
+            faceShape: str
+            undertone: str
+            age: int
+            dominantEmotion: str
+            features: list[str]
+            recommendedStyle: str
+
+        # Initialize the new genai client
+        client = genai.Client(api_key=settings.GEMINI_API_KEY)
+        HAS_GEMINI = True
+        print("Gemini API client initialized successfully. Live analysis is active.")
+except Exception as e:
+    print(f"Error configuring Gemini API: {e}")
 
 # Try to load ML libraries, fallback to mock if unavailable
 HAS_ML = False
@@ -37,9 +62,57 @@ def decode_image(base64_string: str) -> np.ndarray:
 
 def analyze_face(base64_image: str) -> dict:
     """
-    Analyzes the face using MediaPipe for shape/landmarks and DeepFace for demographics.
-    Falls back to high-quality simulated results if ML libraries are not available.
+    Analyzes the face using Gemini API if configured.
+    Falls back to MediaPipe/DeepFace or mock analysis if unavailable.
     """
+    # 1. Try Gemini API first if configured
+    if HAS_GEMINI:
+        try:
+            # Decode the base64 image
+            encoded_data = base64_image.split(',')[1] if ',' in base64_image else base64_image
+            image_bytes = base64.b64decode(encoded_data)
+            
+            # Detect MIME type from prefix
+            mime_type = "image/jpeg"
+            if base64_image.startswith("data:"):
+                try:
+                    mime_type = base64_image.split(";")[0].split(":")[1]
+                except Exception:
+                    pass
+            
+            # Use Types Part for GenAI SDK
+            image_part = types.Part.from_bytes(
+                data=image_bytes,
+                mime_type=mime_type,
+            )
+            
+            prompt = (
+                "Analyze the face in this image. You MUST return a JSON object with: "
+                "1. 'faceShape': (e.g. Round, Oval, Heart, Square, Diamond) "
+                "2. 'undertone': (e.g. Warm, Cool, Neutral) "
+                "3. 'age': estimated age as an integer "
+                "4. 'dominantEmotion': (e.g. happy, sad, angry, surprised, neutral) "
+                "5. 'features': list of 2-3 prominent facial features (e.g. High cheekbones, Symmetrical eyes) "
+                "6. 'recommendedStyle': recommended style (e.g. Soft Glam, Bold Confidence, Natural Glow)"
+            )
+            
+            response = client.models.generate_content(
+                model='gemini-2.0-flash',  # Use gemini-2.0-flash for optimal speed/quality balance
+                contents=[image_part, prompt],
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=GeminiFaceAnalysis,
+                ),
+            )
+            
+            # Convert response.parsed Pydantic model directly to dict
+            result = response.parsed.model_dump()
+            print("Successfully completed face analysis using Gemini API.")
+            return result
+        except Exception as e:
+            print(f"Gemini API analysis failed: {e}. Falling back to local analysis.")
+
+    # 2. Fallback to Local ML or Mock analysis
     if not HAS_ML:
         face_shapes = ["Round", "Oval", "Heart", "Square"]
         undertones = ["Warm", "Cool", "Neutral"]
@@ -68,7 +141,7 @@ def analyze_face(base64_image: str) -> dict:
     except Exception as e:
         raise ValueError(f"Could not convert image to RGB: {e}")
     
-    # 1. MediaPipe Face Mesh
+    # MediaPipe Face Mesh
     landmarks_data = []
     face_shape = "Unknown"
     try:
@@ -89,7 +162,7 @@ def analyze_face(base64_image: str) -> dict:
     except Exception as e:
         print(f"MediaPipe processing failed: {e}")
 
-    # 2. DeepFace Analysis
+    # DeepFace Analysis
     age = None
     emotion = "neutral"
     try:

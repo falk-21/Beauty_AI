@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     POSTGRES_PASSWORD: str = "postgres"
     POSTGRES_DB: str = "beauty_ai"
     SQLALCHEMY_DATABASE_URI: Optional[str] = None
+    GEMINI_API_KEY: Optional[str] = None
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
